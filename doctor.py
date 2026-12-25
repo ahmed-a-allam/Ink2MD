@@ -68,6 +68,41 @@ def main() -> int:
         except Exception as exc:
             print(f"  {mod:<16} : MISSING ({exc})")
 
+    _hdr("3b. Multi-engine & Office/Web backends")
+    import importlib.metadata as _meta
+    import importlib.util as _util
+
+    for pkg, mod_name, label in (
+        ("pymupdf4llm", "pymupdf4llm", "pymupdf4llm"),
+        ("markitdown", "markitdown", "markitdown"),
+        ("ebooklib", "ebooklib", "ebooklib"),
+    ):
+        try:
+            if _util.find_spec(mod_name) is None:
+                raise ModuleNotFoundError(mod_name)
+            ver = _meta.version(pkg)
+            print(f"  {label:<16} : {ver}  OK")
+        except Exception:
+            print(f"  {label:<16} : MISSING")
+
+    try:
+        docling_ver = _meta.version("docling")
+        print(f"  {'docling':<16} : {docling_ver}  OK (optional)")
+    except _meta.PackageNotFoundError:
+        print(f"  {'docling':<16} : not installed (optional)")
+    except Exception as exc:
+        print(f"  {'docling':<16} : not installed (optional: {exc})")
+
+    try:
+        from engine import _find_mineru_executable
+        mineru_bin = _find_mineru_executable()
+        if mineru_bin:
+            print(f"  {'mineru':<16} : {mineru_bin}")
+        else:
+            print(f"  {'mineru':<16} : not installed (optional — use isolated .venv-mineru)")
+    except Exception as exc:
+        print(f"  {'mineru':<16} : check failed ({exc})")
+
     _hdr("4. Quran corpus")
     corpus = Path(__file__).with_name("data") / "quran-uthmani.json"
     print(f"  {'found' if corpus.exists() else 'MISSING - run setup_quran.py'}"

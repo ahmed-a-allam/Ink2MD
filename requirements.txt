@@ -1,8 +1,15 @@
 # ── Core (always needed) ────────────────────────────────────────────────────
 PyMuPDF>=1.24.0          # read PDFs, render pages
+pymupdf4llm==1.28.0      # structured headings & Markdown tables in "fast" mode (matches PyMuPDF 1.28.0)
 Pillow>=10.0.0           # image handling
 customtkinter>=5.2.0     # GUI
 rapidfuzz>=3.6.0         # Quran correction layer (fuzzy matching)
+
+# ── Office & Web formats (.docx, .pptx, .xlsx, .html, .htm, .epub) ──────────
+# Strictly for non-PDF files (PDFs always use the dedicated PDF engines).
+# Do NOT install markitdown[all] — its PDF/audio extras conflict with Pillow/pypdfium2.
+markitdown[docx,pptx,xlsx]>=0.1.0
+ebooklib>=0.18           # EPUB fallback alongside MarkItDown
 
 # ── "english" engine: Marker/Surya (layout-aware) ───────────────────────────
 marker-pdf>=1.2.0
@@ -19,6 +26,14 @@ bitsandbytes>=0.43.0     # only needed for the 2B 'qari' model
 
 # ── "windows" engine: Windows OCR (tiny, optional) ──────────────────────────
 winocr>=0.0.15 ; sys_platform == "win32"
+
+# ── Optional PDF engines ────────────────────────────────────────────────────
+docling>=2.0.0           # optional: complex English tables & reports (compatible with .venv)
+# MinerU (optional: LaTeX scientific papers) — DO NOT install into .venv!
+# MinerU pins an older huggingface-hub that conflicts with transformers>=4.49.
+# Install it in a separate isolated virtual environment instead:
+#   python -m venv .venv-mineru
+#   .venv-mineru\Scripts\pip install mineru
 
 # ── PyTorch ─────────────────────────────────────────────────────────────────
 # Do NOT install torch from here. run.bat installs the correct CUDA build first:

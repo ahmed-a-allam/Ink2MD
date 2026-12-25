@@ -9,6 +9,7 @@ cd /d "%~dp0"
 
 set "VENV=.venv"
 set "PY=%VENV%\Scripts\python.exe"
+set "PYW=%VENV%\Scripts\pythonw.exe"
 set "STAMP=%VENV%\.deps_ok"
 set "CUDA_INDEX=https://download.pytorch.org/whl/cu128"
 set "PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True"
@@ -78,7 +79,11 @@ if not exist "data\quran-uthmani.json" (
 )
 
 :run
-echo [run] Launching...
-"%PY%" gui.py
-if errorlevel 1 pause
+if exist "%PYW%" (
+    start "" "%PYW%" gui.py
+) else (
+    echo [run] Launching...
+    "%PY%" gui.py
+    if errorlevel 1 pause
+)
 endlocal

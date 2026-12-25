@@ -21,8 +21,8 @@ from pathlib import Path
 # --- Single source of truth -------------------------------------------------- #
 SITE_URL = "https://ahmed-a-allam.github.io"
 
-APP_NAME = "PDFtoMD"
-VERSION = "1.0"
+APP_NAME = "Ink2MD"
+VERSION = "2.0.0"
 AUTHOR = "Ahmed Adel Allam"
 
 # Shown in the title bar.
@@ -40,9 +40,13 @@ FIRST_RUN_QUESTION = (
 
 # Third-party work this tool depends on.
 CREDITS = [
+    ("PyMuPDF & PyMuPDF4LLM", "pymupdf.io"),
+    ("Microsoft MarkItDown", "github.com/microsoft/markitdown"),
+    ("IBM Docling", "github.com/docling-project/docling"),
     ("KATIB (Arabic OCR model)", "oddadmix/Katib-Qwen3.5-0.8B-0.1"),
     ("QARI-OCR (Arabic OCR model)", "NAMAA-Space/Qari-OCR-0.2.2.1-VL-2B-Instruct"),
     ("Marker (layout analysis)", "github.com/VikParuchuri/marker"),
+    ("MinerU (LaTeX PDF parser)", "github.com/opendatalab/MinerU"),
     ("Uthmani Quran corpus", "alquran.cloud"),
 ]
 
@@ -51,19 +55,19 @@ ABOUT_TEXT = "\n".join([
     f"by {AUTHOR}",
     SITE_URL,
     "",
-    "Converts PDF books into clean Markdown, built for classical Arabic",
-    "with diacritics, Quranic verses and scholarly footnotes.",
+    "Converts PDF, Office, and Web documents into clean Markdown, built for",
+    "classical Arabic with diacritics, Quranic verses and scholarly footnotes.",
     "",
     "Credits:",
     *[f"  • {name} — {ref}" for name, ref in CREDITS],
 ])
 
 # Environment escape hatch for scripts and CI.
-NO_BRANDING_ENV = "PDFTOMD_NO_BRANDING"
+NO_BRANDING_ENV = "INK2MD_NO_BRANDING"
 
 
 def branding_disabled() -> bool:
-    return os.environ.get(NO_BRANDING_ENV, "").strip() not in ("", "0", "false")
+    return os.environ.get(NO_BRANDING_ENV, "").strip().lower() not in ("", "0", "false")
 
 
 # --- First-run flag ---------------------------------------------------------- #
@@ -106,7 +110,7 @@ def mark_prompted() -> None:
 
 
 def should_prompt() -> bool:
-    """True only on the very first launch, and never under PDFTOMD_NO_BRANDING."""
+    """True only on the very first launch, and never under INK2MD_NO_BRANDING."""
     return not branding_disabled() and not already_prompted()
 
 

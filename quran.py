@@ -29,7 +29,7 @@ import unicodedata
 from pathlib import Path
 from typing import Optional
 
-logger = logging.getLogger("pdf2md.quran")
+logger = logging.getLogger("ink2md.quran")
 
 DEFAULT_CORPUS = Path(__file__).with_name("data") / "quran-uthmani.json"
 

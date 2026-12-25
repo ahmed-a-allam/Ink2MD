@@ -30,14 +30,20 @@ Provides:
 from __future__ import annotations
 
 import logging
+import os
 import threading
 
-logger = logging.getLogger("pdf2md.local")
+# Set before huggingface_hub/transformers are imported (they cache env flags at import time).
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+os.environ.setdefault("USE_HUB_KERNELS", "0")
+
+logger = logging.getLogger("ink2md.local")
 
 MODELS: dict[str, dict] = {
     "katib": {
         "repo": "oddadmix/Katib-Qwen3.5-0.8B-0.1",
         "base": "unsloth/Qwen3.5-0.8B",
+        "is_adapter": True,
         # Exact prompt from the KATIB model card.
         "prompt": "Free OCR",
         # 0.8B in fp16 fits in 4 GB -> never quantize, keep the fast path.
@@ -120,13 +126,19 @@ def _load(name: str, max_pixels: int):
         except Exception as exc:
             logger.warning("bitsandbytes unavailable (%s); using fp16 + offload.",
                            exc)
-            load_kw["torch_dtype"] = dtype
+            load_kw["dtype"] = dtype
             load_kw["device_map"] = "auto"
     else:
-        load_kw["torch_dtype"] = dtype
+        load_kw["dtype"] = dtype
         if on_gpu:
             load_kw["device_map"] = {"": 0}     # keep it all on the GPU
     load_kw["attn_implementation"] = "sdpa"
+    # transformers 5.x tries to fetch Triton-based hub kernels (e.g. fla/GeluTanh)
+    # for Qwen3.5, which fail on Windows where triton is unavailable.
+    if not _importable("triton"):
+        os.environ["USE_HUB_KERNELS"] = "0"
+    # Standard HTTPS download is much more reliable than Xet CAS on Windows networks.
+    os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
     proc_kw = {"trust_remote_code": True,
                "min_pixels": _MIN_PIXELS, "max_pixels": max_pixels}
@@ -134,24 +146,25 @@ def _load(name: str, max_pixels: int):
     model = processor = None
     errors = []
 
-    # 1) Generic image-text-to-text loader (works for Qwen2-VL and Qwen3-VL).
-    try:
-        from transformers import AutoModelForImageTextToText
-        model = AutoModelForImageTextToText.from_pretrained(spec["repo"],
-                                                            **load_kw)
-        processor = AutoProcessor.from_pretrained(spec["repo"], **proc_kw)
-    except Exception as exc:
-        errors.append(f"AutoModelForImageTextToText: {exc}")
-
-    # 2) Qwen2-VL specific class.
-    if model is None:
+    if not spec.get("is_adapter"):
+        # 1) Generic image-text-to-text loader (works for Qwen2-VL and Qwen3-VL).
         try:
-            from transformers import Qwen2VLForConditionalGeneration
-            model = Qwen2VLForConditionalGeneration.from_pretrained(
-                spec["repo"], **load_kw)
+            from transformers import AutoModelForImageTextToText
+            model = AutoModelForImageTextToText.from_pretrained(spec["repo"],
+                                                                **load_kw)
             processor = AutoProcessor.from_pretrained(spec["repo"], **proc_kw)
         except Exception as exc:
-            errors.append(f"Qwen2VL: {exc}")
+            errors.append(f"AutoModelForImageTextToText: {exc}")
+
+        # 2) Qwen2-VL specific class.
+        if model is None:
+            try:
+                from transformers import Qwen2VLForConditionalGeneration
+                model = Qwen2VLForConditionalGeneration.from_pretrained(
+                    spec["repo"], **load_kw)
+                processor = AutoProcessor.from_pretrained(spec["repo"], **proc_kw)
+            except Exception as exc:
+                errors.append(f"Qwen2VL: {exc}")
 
     # 3) Adapter on top of its base model.
     if model is None:

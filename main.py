@@ -1,7 +1,7 @@
 """
 main.py
 =======
-Command-line interface for the PDF -> Markdown tool.
+Command-line interface for Ink2MD (Document -> Markdown tool).
 
 Examples:
   python main.py "book.pdf" -o vault/Imported
@@ -19,31 +19,42 @@ from pathlib import Path
 
 # Set CUDA memory config before importing torch (reduces fragmentation on 4GB)
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+# Disable Xet CAS client (can hang on Windows networks) and Triton hub kernels.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+os.environ.setdefault("USE_HUB_KERNELS", "0")
 
 import branding
-from engine import EngineConfig, PdfToMarkdownEngine, BACKENDS
+from engine import EngineConfig, PdfToMarkdownEngine, BACKENDS, SUPPORTED_EXTENSIONS
 
 
-def collect_pdfs(target: Path) -> list[Path]:
-    if target.is_file() and target.suffix.lower() == ".pdf":
+def collect_documents(target: Path) -> list[Path]:
+    if target.is_file() and target.suffix.lower() in SUPPORTED_EXTENSIONS:
         return [target]
     if target.is_dir():
-        return sorted(target.rglob("*.pdf"))
+        return sorted(
+            p for p in target.rglob("*")
+            if p.is_file() and p.suffix.lower() in SUPPORTED_EXTENSIONS
+        )
     return []
+
+
+collect_pdfs = collect_documents
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Convert PDF books to clean Markdown for Obsidian (Marker + fallback)."
+        description="Convert PDF, Office, and Web documents to clean Markdown for Obsidian."
     )
-    p.add_argument("input", help="PDF file or a folder containing PDFs")
+    p.add_argument("input", help="Document file (.pdf, .docx, .pptx, .xlsx, .html, .htm, .epub) or folder")
     p.add_argument("-o", "--output", default="output_md", help="output folder")
     p.add_argument("--cpu", action="store_true", help="disable GPU")
     p.add_argument("--langs", default="ar,en", help="OCR languages (default: ar,en)")
     p.add_argument("--ocr", choices=BACKENDS, default="fast",
                    help="fast (quick pass + AI only where needed) | "
                         "arabic (best quality, slowest) | "
-                        "english (layout-aware) | windows (fastest, basic)")
+                        "english (layout-aware) | windows (fastest, basic) | "
+                        "docling (complex English tables & reports) | "
+                        "mineru (LaTeX scientific papers, optional isolated venv)")
     p.add_argument("--model", choices=["katib", "qari"], default="katib",
                    help="local Arabic model: katib (0.8B, fast) | qari (2B, slower)")
     p.add_argument("--dpi", type=int, default=200,
@@ -111,25 +122,25 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     target = Path(args.input).expanduser()
-    pdfs = collect_pdfs(target)
-    if not pdfs:
-        print(f"No PDF files found in: {target}", file=sys.stderr)
+    docs = collect_documents(target)
+    if not docs:
+        print(f"No supported document files found in: {target}", file=sys.stderr)
         return 1
 
     engine = PdfToMarkdownEngine(make_config(args))
     out_dir = Path(args.output).expanduser()
-    print(f"Files: {len(pdfs)} | Device: {engine.device} | Output: {out_dir}\n")
+    print(f"Files: {len(docs)} | Device: {engine.device} | Output: {out_dir}\n")
 
     ok, fail, skipped = 0, 0, 0
-    for idx, pdf in enumerate(pdfs, 1):
+    for idx, doc in enumerate(docs, 1):
         # Resume: skip files already fully converted (their .md exists)
-        if not args.no_resume and (out_dir / (pdf.stem + ".md")).exists():
+        if not args.no_resume and (out_dir / (doc.stem + ".md")).exists():
             skipped += 1
-            print(f"[{idx}/{len(pdfs)}] {pdf.name} - already done, skipping")
+            print(f"[{idx}/{len(docs)}] {doc.name} - already done, skipping")
             continue
-        print(f"[{idx}/{len(pdfs)}] {pdf.name} ...", flush=True)
+        print(f"[{idx}/{len(docs)}] {doc.name} ...", flush=True)
         try:
-            res = engine.convert(pdf, out_dir)
+            res = engine.convert(doc, out_dir)
             ok += 1
             print(f"    OK  {res.output.name} | {res.engine_used} | "
                   f"{res.pages} pages | {res.seconds}s")

@@ -20,7 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-logger = logging.getLogger("pdf2md.winocr")
+logger = logging.getLogger("ink2md.winocr")
 
 _LANG = "ar"   # try "ar-SA" if Arabic is not detected
 

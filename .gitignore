@@ -1,8 +1,37 @@
+# Virtual environment (rebuilt automatically by run.bat)
 .venv/
+venv/
+
+# Python
 __pycache__/
-*.pyc
-output_md/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Downloaded models & data — never commit these.
+# The Quran corpus is fetched by setup_quran.py; the OCR model is fetched from
+# HuggingFace on first use. Keeping them out is what makes the repo tiny.
 data/
+models/
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+
+# User settings & output
 config.json
-*.pdf
-.obsidian/
+output_md/
+outputs/
+*.md.bak
+
+# Conversion checkpoints
+.cache/
+**/.cache/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

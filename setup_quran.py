@@ -25,7 +25,7 @@ OUT = Path(__file__).with_name("data") / "quran-uthmani.json"
 
 def download() -> list[dict]:
     print(f"Downloading Quran from: {API} ...")
-    req = urllib.request.Request(API, headers={"User-Agent": "pdf2md-setup"})
+    req = urllib.request.Request(API, headers={"User-Agent": "ink2md-setup"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         raw = json.loads(resp.read().decode("utf-8"))
 

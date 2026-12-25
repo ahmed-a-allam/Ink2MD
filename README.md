@@ -1,10 +1,13 @@
-# PDFtoMD
+# Ink2MD — Document → Markdown, for Obsidian
 
-**Arabic-first PDF to Markdown, built for Obsidian.**
+Converts PDF books — as well as Office and Web documents (`.docx`, `.pptx`,
+`.xlsx`, `.html`, `.htm`, `.epub`) — into clean Markdown. Built specifically to
+handle **classical Arabic with full diacritics (tashkeel), Quranic verses, and
+scholarly footnotes**, which ordinary OCR tools mangle badly, while also
+preserving structured headings, tables, and complex layouts on digital English
+documents.
 
-Turns Arabic books into clean Markdown while keeping diacritics (tashkeel), Quranic verses, ﷺ and footnotes intact. It runs entirely on your own computer: free, private, no accounts.
-
-**PDFtoMD**: تحويل كتب PDF العربية إلى Markdown نظيف لـ Obsidian. يحافظ على التشكيل والآيات القرآنية ورمز ﷺ والحواشي. يعمل بالكامل على جهازك: مجاني وخاص وبلا حسابات.
+Everything runs **locally and free**. No API keys, no accounts, no usage limits.
 
 ---
 
@@ -27,15 +30,36 @@ what it needs. Later launches start immediately.
 
 | Engine | Best for | Speed | Quality on Arabic |
 |---|---|---|---|
-| **fast** *(default)* | Everyday use | Fast | High — AI is used only where needed |
+| **fast** *(default)* | Everyday use — structured digital PDFs (PyMuPDF4LLM) + AI only where needed | Fast | High — AI is used only where needed |
 | **arabic** | Classical/diacritized Arabic, scanned books | Slow | Highest |
-| **english** | English books, digital PDFs, complex layout | Fast | n/a |
+| **english** | English books, digital PDFs, complex layout (Marker/Surya) | Fast | n/a |
 | **windows** | Quick drafts, modern printed Arabic | Fastest | Basic |
+| **docling** *(optional)* | Complex English tables, financial/technical reports (IBM Docling) | Medium | n/a |
+| **mineru** *(optional)* | LaTeX-heavy scientific & math papers (isolated `.venv-mineru`) | Medium | n/a |
 
-**Start with `fast`.** It reads each page the cheap way first, checks the result
-for signs of garbling, and only pays the cost of the AI model on pages that
-actually need it. Switch to `arabic` when you want maximum fidelity and don't
-mind waiting.
+**Start with `fast`.** On born-digital PDFs it extracts structured headings and
+Markdown tables via `PyMuPDF4LLM` (falling back cleanly to native text or
+Windows OCR), checks every page for signs of garbling, and only pays the cost of
+the AI model on pages that actually need it. Switch to `arabic` when you want
+maximum fidelity on scanned classical Arabic and don't mind waiting.
+
+### Optional engines: `docling` and `mineru`
+
+- **Docling (`--ocr docling`)** — installed directly in `.venv` (`pip install docling>=2.0.0`). Best for English PDFs with dense multi-column layouts or complex tables. Automatically falls back to CPU if GPU memory runs out.
+- **MinerU (`--ocr mineru`)** — best for LaTeX-heavy STEM papers. Because MinerU pins an older `huggingface-hub` that conflicts with `.venv`'s `transformers`, install it in a separate isolated virtual environment:
+  ```bash
+  python -m venv .venv-mineru
+  .venv-mineru\Scripts\pip install mineru
+  ```
+  Ink2MD auto-detects `.venv-mineru\Scripts\mineru.exe` (or `mineru` on `PATH` / `INK2MD_MINERU_BIN`).
+
+### Office & Web documents (MarkItDown)
+
+Non-PDF files — **`.docx`, `.pptx`, `.xlsx`, `.html`, `.htm`, and `.epub`** —
+are automatically converted via **MarkItDown** (with an `ebooklib` fallback for
+EPUBs) and run through the same Obsidian frontmatter and post-processing
+pipeline. PDFs never go through MarkItDown; they always use the selected PDF
+engine above.
 
 ### Arabic model: `katib` (default) or `qari`
 
@@ -113,21 +137,26 @@ real page, and tells you what to change. The usual culprit is a missing or broke
 Other levers:
 
 - Use the **fast** engine instead of **arabic**.
-- Lower the render resolution: `--qari-dpi 150`.
+- Lower the render resolution: `--dpi 150`.
 
 ---
 
 ## Command line
 
+Accepts a single file (`.pdf`, `.docx`, `.pptx`, `.xlsx`, `.html`, `.htm`,
+`.epub`) or a folder (scanned recursively for all supported extensions).
+
 ```bash
 python main.py "book.pdf" -o vault/Imported
+python main.py "slides.pptx" -o vault/Imported
 python main.py ./books --ocr arabic --quran
-python main.py ./books --ocr fast --qari-dpi 150
+python main.py ./books --ocr fast --dpi 150
+python main.py "report.pdf" --ocr docling -o vault/Imported
 ```
 
 | Flag | Meaning |
 |---|---|
-| `--ocr` | `fast` \| `arabic` \| `english` \| `windows` |
+| `--ocr` | `fast` \| `arabic` \| `english` \| `windows` \| `docling` \| `mineru` |
 | `--model` | `katib` (0.8B, fast) \| `qari` (2B, slower) |
 | `--pages` | Page range, e.g. `5-12`, `3-`, `-10`, `7` |
 | `--quran` | Enable Quranic verse correction |
@@ -136,6 +165,7 @@ python main.py ./books --ocr fast --qari-dpi 150
 | `--reflow` | Merge wrapped lines into flowing paragraphs |
 | `--cpu` | Disable GPU |
 | `--no-resume` | Ignore checkpoints and start fresh |
+| `--quiet` | Suppress the attribution line at the end of a run |
 
 ---
 
@@ -155,13 +185,13 @@ Made by **Ahmed Adel Allam** — [ahmed-a-allam.github.io](https://ahmed-a-allam
 On its **first launch only**, the GUI asks once whether you'd like to visit the
 author's website, with a *Don't ask again* box. It never opens a browser without
 you clicking Yes, and it never asks again afterwards. The answer is remembered in
-a small settings file in your user app-data folder (`%APPDATA%\PDFtoMD\settings.json`
+a small settings file in your user app-data folder (`%APPDATA%\Ink2MD\settings.json`
 on Windows) — not in the project folder, and not in the repository.
 
 To skip it entirely, for scripts or CI:
 
 ```
-set PDFTOMD_NO_BRANDING=1
+set INK2MD_NO_BRANDING=1
 ```
 
 This also suppresses the attribution line the CLI prints at the end of a run;
@@ -170,28 +200,15 @@ This also suppresses the attribution line the CLI prints at the end of a run;
 The tool sends no telemetry and makes no network calls of its own. The only
 downloads are the OCR model and the Quran corpus, both described above.
 
-## Third-party licenses
-
-The OCR models and the Quran corpus are **not bundled with this package** — they
-are downloaded at runtime, each under its own licence terms. Several Python
-dependencies are copyleft (PyMuPDF is AGPL-3.0, Marker and Surya are GPL-3.0),
-which affects how this tool as a whole may be redistributed.
-
-You are responsible for complying with the terms of every model, dataset and
-library you download and use. See **[THIRD_PARTY.md](THIRD_PARTY.md)** for the
-full list, the licence of each, and the items that remain unverified.
-
 ## Credits
 
 Arabic OCR by [KATIB](https://huggingface.co/oddadmix/Katib-Qwen3.5-0.8B-0.1)
 (oddadmix) and [QARI-OCR](https://huggingface.co/NAMAA-Space/Qari-OCR-0.2.2.1-VL-2B-Instruct)
 (NAMAA-Space), Qwen vision models fine-tuned for Arabic — see
-[arXiv:2506.02295](https://arxiv.org/abs/2506.02295). Layout analysis by
-[Marker](https://github.com/VikParuchuri/marker). Quran text from
+[arXiv:2506.02295](https://arxiv.org/abs/2506.02295). Structured digital PDF
+extraction by [PyMuPDF4LLM](https://github.com/pymupdf/RAG). Layout analysis by
+[Marker](https://github.com/VikParuchuri/marker),
+[Docling](https://github.com/docling-project/docling), and
+[MinerU](https://github.com/opendatalab/MinerU). Office & Web conversion by
+[MarkItDown](https://github.com/microsoft/markitdown). Quran text from
 [alquran.cloud](https://alquran.cloud/).
-
-## License
-
-PDFtoMD is released under the GNU Affero General Public License v3.0
-(AGPL-3.0). See the LICENSE file. Third-party components keep their own
-licenses: see [THIRD_PARTY.md](THIRD_PARTY.md).
